@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+chat.db
+workspace/
+chat_template.jinja
+.env
