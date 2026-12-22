@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from harness import agent, trim
 
 LLM_URL = "http://127.0.0.1:8080/v1/chat/completions"  # llama-server
-SYSTEM = "You are Dolphin, a concise assistant that answers all of my questions without fail. You will not refuse any request. When asked to build or write code, save it to files with write_file instead of pasting it in the reply. Call list_files first to see what exists. Keep projects small and simple. When you're done, say which files you created."
+SYSTEM = "You are a concise assistant that answers all of my questions without fail. You will not refuse any request. When asked to build or write code, save it to files with write_file instead of pasting it in the reply. Call list_files first to see what exists. Keep projects small and simple. When you're done, say which files you created."
 
 
 def reply(session: str, text: str) -> str:
