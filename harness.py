@@ -1,4 +1,5 @@
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 from calendar_tool import get_events, get_free_time
@@ -6,24 +7,43 @@ from calendar_tool import get_events, get_free_time
 import httpx
 
 LLM_URL = "http://127.0.0.1:8080/v1/chat/completions"
-WORKSPACE = Path("workspace").resolve()
-MAX_STEPS = 8
-
+WORKSPACE = Path(os.environ.get("WORKSPACE", "workspace")).resolve()
+MAX_STEPS = 20
+MAX_WRITE = 100_000
 
 def get_time():
     return datetime.now().isoformat(timespec="minutes")
 
-def list_files():
-    names = sorted(p.name for p in WORKSPACE.iterdir()
-                   if p.is_file() and not p.name.startswith('.'))
-    return "\n".join(names) or "The workspace is empty."
+def list_files(path="."):
+    base = (WORKSPACE / path).resolve()
+    if not base.is_relative_to(WORKSPACE) or not base.is_dir():
+        return "Error: not a folder in the workspace."
+    names = sorted(str(p.relative_to(WORKSPACE)) for p in base.rglob("*")
+                   if p.is_file() and ".venv" not in p.parts and "__pycache__" not in p.parts)
+    return "\n".join(names[:200]) or "(empty)"
 
 
 def read_file(name):
     path = (WORKSPACE / name).resolve()
     if not path.is_relative_to(WORKSPACE):
         return "Error: that file is outside the workspace."
-    return path.read_text()[:4000]
+    text = path.read_text()
+    if len(text) > 20000:
+        return text[:20000] + "\n[TRUNCATED: the file continues. Do not overwrite it from this.]"
+    return text
+
+
+def write_file(name, content, overwrite="false"):
+    path = (WORKSPACE / name).resolve()
+    if not path.is_relative_to(WORKSPACE) or path == WORKSPACE:
+        return "Error: that path is outside the workspace."
+    if len(content) > MAX_WRITE:
+        return f"Error: content too large (limit {MAX_WRITE} characters)."
+    if path.exists() and overwrite.lower() != "true":
+        return "Error: file already exists. Call again with overwrite='true' to replace it."
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return f"Wrote {len(content)} characters to {path.relative_to(WORKSPACE)}"
 
 
 def tool(fn, description, **params):
@@ -35,11 +55,12 @@ def tool(fn, description, **params):
                        "required": list(params)}}}
 
 
-FUNCTIONS = {f.__name__: f for f in (get_time, read_file, list_files, get_events, get_free_time)}
+FUNCTIONS = {f.__name__: f for f in (get_time, read_file, list_files, get_events, get_free_time, write_file)}
 TOOLS = [
     tool(get_time, "Get the current local date and time."),
-    tool(list_files, "Get all files in the workspace"),
+    tool(list_files, "List files in the workspace.", path="Folder, '.' for the workspace root"),
     tool(read_file, "Read a text file from the workspace.", name="File name"),
+    tool(write_file, "Write text or code to a file in the workspace. Use a relative path such as 'snake.py'.", name="File path", content="Full file contents", overwrite="'true' to replace an existing file, otherwise 'false'"),
     tool(get_events, "Get calendar events for one day. Call get_time first if you need to know the current date.", day="Date as YYYY-MM-DD"),
     tool(get_free_time, "Get free time slots between 9:00 and 17:00 on one day.", day="Date as YYYY-MM-DD"),
 ]
