@@ -1,12 +1,16 @@
 import json
 import os
+from dotenv import load_dotenv
 from datetime import datetime
 from pathlib import Path
 from calendar_tool import get_events, get_free_time
 
 import httpx
 
-LLM_URL = "http://127.0.0.1:8080/v1/chat/completions"
+load_dotenv()
+
+LLM_URL = os.environ.get("LLM_URL")
+# LLM_URL = "http://127.0.0.1:8080/v1/chat/completions"
 WORKSPACE = Path(os.environ.get("WORKSPACE", "workspace")).resolve()
 MAX_STEPS = 20
 MAX_WRITE = 100_000
